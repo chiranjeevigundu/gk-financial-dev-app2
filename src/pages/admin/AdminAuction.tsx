@@ -4,7 +4,7 @@ import { Save, RefreshCw, Play, Square, History } from 'lucide-react';
 import type { AuctionConfig } from '../../types';
 
 export function AdminAuction() {
-    const { auctionConfig, setAuctionConfig, auctionState, setAuctionState, batches, syncAuctionResults } = useGlobal();
+    const { auctionConfig, setAuctionConfig, auctionState, setAuctionState, batches, syncAuctionResults, startLiveAuctionTimer, endLiveAuction } = useGlobal();
     const [formData, setFormData] = useState<AuctionConfig>(auctionConfig);
     const [isDirty, setIsDirty] = useState(false);
 
@@ -24,8 +24,9 @@ export function AdminAuction() {
             const { finalLoss } = auctionState.winner;
             // dividend roughly finalLoss / total active users. We don't have distinct users directly here, but we can default to chitValue / term roughly or let admin set it.
             // A simple default: 
-            const defaultDividend = Math.floor(finalLoss / formData.term);
-            const defaultMonthly = formData.chitValue / formData.term - defaultDividend;
+            const term = formData.term > 0 ? formData.term : 1;
+            const defaultDividend = Math.floor(finalLoss / term);
+            const defaultMonthly = Math.max(0, Math.floor(formData.chitValue / term) - defaultDividend);
 
             setEditableResults({
                 finalLoss,
@@ -35,7 +36,7 @@ export function AdminAuction() {
         }
     }, [auctionState.finished, auctionState.winner, formData.term, formData.chitValue]);
 
-    const handleChange = (key: keyof AuctionConfig, value: any) => {
+    const handleChange = <K extends keyof AuctionConfig>(key: K, value: AuctionConfig[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }));
         setIsDirty(true);
     };
@@ -61,8 +62,13 @@ export function AdminAuction() {
         }
     };
 
-    const toggleTimer = () => {
-        setAuctionState(prev => ({ ...prev, running: !prev.running }));
+    const toggleTimer = async () => {
+        if (auctionState.running) {
+            await endLiveAuction();
+            return;
+        }
+        const nextSeconds = auctionState.finished || auctionState.secondsLeft <= 0 ? 600 : auctionState.secondsLeft;
+        await startLiveAuctionTimer(nextSeconds);
     };
 
     return (

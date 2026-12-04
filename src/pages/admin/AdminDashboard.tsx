@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGlobal } from '../../context/GlobalContext';
 import { formatINR } from '../../utils/helpers';
@@ -7,11 +8,13 @@ import {
 } from 'lucide-react';
 
 export function AdminDashboard() {
-    const { allUsers, batches, allUserFinances } = useGlobal();
+    const { allUsers, batches, allUserFinances, userRequests } = useGlobal();
+    const [chartPeriod, setChartPeriod] = useState<'6m' | '1y'>('6m');
 
     // Calculate dynamic stats
     const totalUsers = allUsers.length;
     const activeChits = batches.filter(b => b.status === 'Active').length;
+    const pendingRequests = userRequests.filter(r => r.status === 'Pending').length;
 
     // Calculate total loans across all users
     let totalLoansPending = 0;
@@ -23,28 +26,32 @@ export function AdminDashboard() {
         });
     });
 
-    // Mock Data for Charts
-    const monthlyRevenue = [
-        { month: 'Jan', value: 45 }, { month: 'Feb', value: 52 }, { month: 'Mar', value: 38 },
-        { month: 'Apr', value: 65 }, { month: 'May', value: 58 }, { month: 'Jun', value: 85 }
-    ];
+    const monthlyRevenue = chartPeriod === '6m'
+        ? [
+            { month: 'Jan', value: 45 }, { month: 'Feb', value: 52 }, { month: 'Mar', value: 38 },
+            { month: 'Apr', value: 65 }, { month: 'May', value: 58 }, { month: 'Jun', value: 85 }
+        ]
+        : [
+            { month: 'Q1', value: 62 }, { month: 'Q2', value: 78 },
+            { month: 'Q3', value: 71 }, { month: 'Q4', value: 92 }
+        ];
 
     const stats = [
-        { label: 'Total Registered Users', value: totalUsers.toString(), change: '+12%', isPositive: true, icon: Users, color: 'indigo' },
-        { label: 'Active Chit Groups', value: activeChits.toString(), change: '+2', isPositive: true, icon: Gavel, color: 'emerald' },
-        { label: 'Pending Loans Recovery', value: `₹${formatINR(totalLoansPending)}`, change: '-5%', isPositive: false, icon: Banknote, color: 'amber' },
-        { label: 'Total Forex Requests', value: '14', change: '+8%', isPositive: true, icon: RefreshCcw, color: 'rose' }
+        { label: 'Total Registered Users', value: totalUsers.toString(), change: '+12%', isPositive: true, icon: Users, bgCircle: 'bg-indigo-50', iconBox: 'bg-indigo-100 text-indigo-600' },
+        { label: 'Active Chit Groups', value: activeChits.toString(), change: '+2', isPositive: true, icon: Gavel, bgCircle: 'bg-emerald-50', iconBox: 'bg-emerald-100 text-emerald-600' },
+        { label: 'Pending Loans Recovery', value: `₹${formatINR(totalLoansPending)}`, change: '-5%', isPositive: false, icon: Banknote, bgCircle: 'bg-amber-50', iconBox: 'bg-amber-100 text-amber-600' },
+        { label: 'Pending Inbox Requests', value: pendingRequests.toString(), change: pendingRequests > 0 ? 'Action' : 'Clear', isPositive: pendingRequests === 0, icon: MessageSquare, bgCircle: 'bg-rose-50', iconBox: 'bg-rose-100 text-rose-600' }
     ];
 
     const quickLinks = [
-        { name: 'Home Layout CMS', path: '/admin/cms', icon: Layers, color: 'indigo' },
-        { name: 'Live Auction Room', path: '/admin/auction', icon: Gavel, color: 'emerald' },
-        { name: 'Forex Conversions', path: '/admin/forex', icon: RefreshCcw, color: 'rose' },
-        { name: 'Stock Markets', path: '/admin/stocks', icon: TrendingUp, color: 'sky' },
+        { name: 'Home Layout CMS', path: '/admin/cms', icon: Layers, iconBox: 'bg-indigo-50 text-indigo-500' },
+        { name: 'Live Auction Room', path: '/admin/auction', icon: Gavel, iconBox: 'bg-emerald-50 text-emerald-500' },
+        { name: 'Forex Conversions', path: '/admin/forex', icon: RefreshCcw, iconBox: 'bg-rose-50 text-rose-500' },
+        { name: 'Stock Markets', path: '/admin/stocks', icon: TrendingUp, iconBox: 'bg-sky-50 text-sky-500' },
     ];
 
     return (
-        <div className="min-h-screen bg-slate-50 p-6 md:p-8 pb-20">
+        <div className="space-y-8">
             <div className="max-w-7xl mx-auto space-y-8">
 
                 {/* Dashboard Header */}
@@ -64,9 +71,9 @@ export function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     {stats.map((stat, idx) => (
                         <div key={idx} className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 relative overflow-hidden group hover:shadow-lg transition-all hover:-translate-y-1">
-                            <div className={`absolute -right-6 -top-6 w-24 h-24 bg-${stat.color}-50 rounded-full group-hover:scale-150 transition-transform duration-500`}></div>
+                            <div className={`absolute -right-6 -top-6 w-24 h-24 ${stat.bgCircle} rounded-full group-hover:scale-150 transition-transform duration-500`}></div>
                             <div className="flex justify-between items-start mb-4 relative z-10">
-                                <div className={`w-12 h-12 rounded-xl bg-${stat.color}-100 flex items-center justify-center text-${stat.color}-600`}>
+                                <div className={`w-12 h-12 rounded-xl ${stat.iconBox} flex items-center justify-center`}>
                                     <stat.icon className="w-6 h-6" />
                                 </div>
                                 <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${stat.isPositive ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
@@ -89,16 +96,20 @@ export function AdminDashboard() {
                                 <h2 className="text-xl font-black text-slate-800 flex items-center gap-2"><Activity className="w-5 h-5 text-indigo-500" /> Revenue Growth</h2>
                                 <p className="text-sm text-slate-500 mt-1">Monthly collection analytics (in Lakhs)</p>
                             </div>
-                            <select className="bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600 rounded-lg px-4 py-2 outline-none">
-                                <option>Last 6 Months</option>
-                                <option>This Year</option>
+                            <select
+                                value={chartPeriod}
+                                onChange={(e) => setChartPeriod(e.target.value as '6m' | '1y')}
+                                className="bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600 rounded-lg px-4 py-2 outline-none"
+                            >
+                                <option value="6m">Last 6 Months</option>
+                                <option value="1y">This Year</option>
                             </select>
                         </div>
 
                         {/* 3D Bar Chart Visualizer */}
-                        <div className="flex-1 flex items-end gap-2 md:gap-6 pt-10 h-64 relative">
+                        <div className="flex-1 flex items-end gap-2 md:gap-6 pt-10 pl-8 h-64 relative">
                             {/* Grid Lines */}
-                            <div className="absolute inset-x-0 bottom-0 top-10 flex flex-col justify-between pointer-events-none">
+                            <div className="absolute inset-x-0 bottom-8 top-10 left-8 flex flex-col justify-between pointer-events-none">
                                 {[100, 75, 50, 25, 0].map(val => (
                                     <div key={val} className="border-b border-slate-100 border-dashed w-full h-0 relative">
                                         <span className="absolute -left-8 -top-2.5 text-[10px] font-bold text-slate-400">{val}L</span>
@@ -109,16 +120,16 @@ export function AdminDashboard() {
                             {/* Bars */}
                             {monthlyRevenue.map((data, idx) => (
                                 <div key={idx} className="flex-1 flex flex-col items-center group z-10 h-full justify-end">
-                                    <div className="w-full max-w-[40px] relative flex justify-center group-hover:-translate-y-2 transition-transform duration-300">
-                                        {/* Tooltip */}
-                                        <div className="absolute -top-10 bg-slate-800 text-white text-[10px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">
-                                            ₹{data.value}L
-                                        </div>
+                                    <div className="w-full max-w-[40px] flex-1 relative flex items-end justify-center">
                                         {/* 3D Bar */}
                                         <div
-                                            className="w-full bg-gradient-to-t from-indigo-500 to-indigo-400 rounded-t-sm relative shadow-[-5px_0_15px_rgba(99,102,241,0.3)]"
+                                            className="w-full bg-gradient-to-t from-indigo-500 to-indigo-400 rounded-t-sm relative shadow-[-5px_0_15px_rgba(99,102,241,0.3)] transition-all duration-500 group-hover:-translate-y-1"
                                             style={{ height: `${data.value}%` }}
                                         >
+                                            {/* Tooltip */}
+                                            <div className="absolute -top-9 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                                                ₹{data.value}L
+                                            </div>
                                             {/* Bar 3D Side */}
                                             <div className="absolute top-1 -right-2 w-2 bg-indigo-600 h-full skew-y-[-45deg] origin-top-left rounded-tr-sm"></div>
                                             {/* Bar 3D Top */}
@@ -173,16 +184,16 @@ export function AdminDashboard() {
 
                     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                         {[
-                            { name: 'Chit Groups', path: '/admin/chits', icon: Banknote, color: 'emerald' },
-                            { name: 'Users', path: '/admin/users', icon: Users, color: 'blue' },
-                            { name: 'Loans', path: '/admin/loans', icon: Banknote, color: 'amber' },
-                            { name: 'Cards', path: '/admin/cards', icon: CreditCard, color: 'violet' },
-                            { name: 'Deposits', path: '/admin/deposits', icon: Percent, color: 'sky' },
-                            { name: 'Inbox', path: '/admin/messages', icon: MessageSquare, color: 'orange' },
+                            { name: 'Chit Groups', path: '/admin/chits', icon: Banknote, iconBox: 'bg-emerald-50 text-emerald-500' },
+                            { name: 'Users', path: '/admin/users', icon: Users, iconBox: 'bg-blue-50 text-blue-500' },
+                            { name: 'Loans', path: '/admin/loans', icon: Banknote, iconBox: 'bg-amber-50 text-amber-500' },
+                            { name: 'Cards', path: '/admin/cards', icon: CreditCard, iconBox: 'bg-violet-50 text-violet-500' },
+                            { name: 'Deposits', path: '/admin/deposits', icon: Percent, iconBox: 'bg-sky-50 text-sky-500' },
+                            { name: 'Inbox', path: '/admin/messages', icon: MessageSquare, iconBox: 'bg-orange-50 text-orange-500' },
                             ...quickLinks
                         ].map((mod, idx) => (
                             <Link key={idx} to={mod.path} className="group border border-slate-100 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-indigo-200 hover:shadow-md transition-all hover:bg-slate-50 relative overflow-hidden h-32">
-                                <div className={`w-12 h-12 rounded-xl bg-${mod.color}-50 text-${mod.color}-500 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}>
+                                <div className={`w-12 h-12 rounded-xl ${mod.iconBox} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}>
                                     <mod.icon className="w-6 h-6" />
                                 </div>
                                 <span className="text-xs font-bold text-slate-700">{mod.name}</span>

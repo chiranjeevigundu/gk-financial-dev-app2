@@ -1,0 +1,268 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  MANAGER
+  USER
+}
+
+enum ChitStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum AuctionStatus {
+  WAITING
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+enum LoanStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACTIVE
+  COMPLETED
+  DEFAULTED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  phone     String?
+  role      UserRole @default(USER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  chitMemberships ChitMembership[]
+  bids           Bid[]
+  loans          Loan[]
+  wonAuctions   Auction[]
+  wallet        Wallet?
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Chit {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  totalAmount Decimal  @db.Decimal(18, 2)
+  memberCount Int
+  monthlyAmount Decimal  @db.Decimal(18, 2)
+  startDate   DateTime
+  endDate     DateTime
+  status      ChitStatus @default(DRAFT)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  memberships ChitMembership[]
+  auctions   Auction[]
+
+  @@map("chits")
+}
+
+model ChitMembership {
+  id        String   @id @default(cuid())
+  userId    String
+  chitId    String
+  joinedAt  DateTime @default(now())
+  isActive  Boolean  @default(true)
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chit Chit @relation(fields: [chitId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, chitId])
+  @@map("chit_memberships")
+}
+
+model Auction {
+  id          String        @id @default(cuid())
+  chitId      String
+  month       Int
+  status      AuctionStatus @default(WAITING)
+  startTime   DateTime?
+  endTime     DateTime?
+  winnerId    String?
+  winningBid  Decimal?  @db.Decimal(18, 2)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  chit   Chit @relation(fields: [chitId], references: [id], onDelete: Cascade)
+  winner User? @relation(fields: [winnerId], references: [id])
+  bids   Bid[]
+
+  @@unique([chitId, month])
+  @@map("auctions")
+}
+
+model Bid {
+  id        String   @id @default(cuid())
+  auctionId String
+  userId    String
+  amount    Decimal  @db.Decimal(18, 2)
+  increment Decimal  @db.Decimal(18, 2)
+  timestamp DateTime @default(now())
+
+  // Relations
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("bids")
+}
+
+model Loan {
+  id          String     @id @default(cuid())
+  userId      String
+  amount      Decimal  @db.Decimal(18, 2)
+  interestRate Decimal  @db.Decimal(5, 2)
+  termMonths  Int
+  status      LoanStatus @default(PENDING)
+  approvedAt  DateTime?
+  dueDate     DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments LoanPayment[]
+
+  @@map("loans")
+}
+
+model LoanPayment {
+  id        String        @id @default(cuid())
+  loanId    String
+  amount    Decimal  @db.Decimal(18, 2)
+  status    PaymentStatus @default(PENDING)
+  dueDate   DateTime
+  paidAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  // Relations
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@map("loan_payments")
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  CHIT_PAYMENT
+  LOAN_DISBURSEMENT
+  LOAN_REPAYMENT
+  AUCTION_PAYOUT
+  FEE
+  OTHER
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  balance   Decimal  @db.Decimal(18, 2) @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("wallets")
+}
+
+model Transaction {
+  id              String            @id @default(cuid())
+  walletId        String
+  amount          Decimal  @db.Decimal(18, 2)
+  type            TransactionType
+  status          TransactionStatus @default(PENDING)
+  description     String?
+  referenceId     String?           // ID of related entity (e.g., Loan ID, Chit ID)
+  referenceType   String?           // e.g., "LOAN", "CHIT"
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@map("transactions")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // e.g., "INFO", "WARNING", "SUCCESS"
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+
+
+model CreditCardConfig {
+  id                  String   @id @default(cuid())
+  portalEnabled       Boolean  @default(true)
+  portalUrl           String
+  fallbackUrl         String?
+  maintenanceMessage  String?
+  helpContacts        Json
+  utmParams           Json?
+  allowDomains        String[]
+  returnTo            String?
+  interstitialConfirm Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+
+  @@map("credit_card_configs")
+}
+
+model CreditCardEvent {
+  id        String   @id @default(cuid())
+  type      String
+  userId    String?
+  timestamp DateTime @default(now())
+  metadata  Json?
+
+  @@map("credit_card_events")
+}

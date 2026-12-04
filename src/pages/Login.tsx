@@ -5,9 +5,10 @@ import { LogIn, User, Lock, ArrowRight, Mail, Phone, ShieldCheck } from 'lucide-
 
 export function Login() {
     const navigate = useNavigate();
-    const { setUser, addUserRequest } = useGlobal();
+    const { loginUser, registerUser, backendOnline } = useGlobal();
     const [isRegistering, setIsRegistering] = useState(false);
     const [isForgotPassword, setIsForgotPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Login State
     const [userId, setUserId] = useState('');
@@ -18,41 +19,46 @@ export function Login() {
     const [regName, setRegName] = useState('');
     const [regEmail, setRegEmail] = useState('');
     const [regPhone, setRegPhone] = useState('');
+    const [regPassword, setRegPassword] = useState('');
 
-    const handleLogin = (e: React.FormEvent) => {
+    const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!userId || !password) {
-            setLoginError('Please enter User ID and Password');
+        const trimmedId = userId.trim();
+        if (!trimmedId || !password) {
+            setLoginError('Please enter Email / User ID and Password');
             return;
         }
-        // Mock Login
-        setUser({
-            id: userId,
-            name: 'Demo User',
-            services: ['Chits', 'Loans'],
-            phone: '9876543210'
-        });
+        setLoginError('');
+        setIsSubmitting(true);
+        const result = await loginUser(trimmedId, password);
+        setIsSubmitting(false);
+        if (!result.ok) {
+            setLoginError(result.error || 'Invalid credentials');
+            return;
+        }
         navigate('/dashboard');
     };
 
-    const handleRegister = (e: React.FormEvent) => {
+    const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!regName || !regEmail || !regPhone) {
-            setLoginError('Please fill all fields');
+        if (!regName || !regEmail || !regPassword) {
+            setLoginError('Please fill name, email, and password (min 6 chars)');
             return;
         }
-        addUserRequest({
-            userId: '',
-            userName: regName,
-            type: 'Registration',
-            details: { email: regEmail, phone: regPhone }
-        });
-        alert('Registration request sent! Please wait for admin approval.');
-        setIsRegistering(false);
-        setRegName('');
-        setRegEmail('');
-        setRegPhone('');
         setLoginError('');
+        setIsSubmitting(true);
+        const result = await registerUser({
+            name: regName,
+            email: regEmail,
+            phone: regPhone,
+            password: regPassword
+        });
+        setIsSubmitting(false);
+        if (!result.ok) {
+            setLoginError(result.error || 'Registration failed');
+            return;
+        }
+        navigate('/dashboard');
     };
 
     const handleForgotPassword = (e: React.FormEvent) => {
@@ -185,7 +191,6 @@ export function Login() {
                                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                                     <input
                                         type="tel"
-                                        required
                                         value={regPhone}
                                         onChange={e => setRegPhone(e.target.value)}
                                         className="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-medium"
@@ -193,22 +198,43 @@ export function Login() {
                                     />
                                 </div>
                             </div>
-                            <button type="submit" className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 transform active:scale-95 transition-all flex items-center justify-center gap-2">
-                                Create Account <ArrowRight className="w-5 h-5" />
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Password</label>
+                                <div className="relative">
+                                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                                    <input
+                                        type="password"
+                                        required
+                                        minLength={6}
+                                        value={regPassword}
+                                        onChange={e => setRegPassword(e.target.value)}
+                                        className="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-medium"
+                                        placeholder="Min 6 characters"
+                                    />
+                                </div>
+                            </div>
+                            {loginError && (
+                                <div className="p-3 bg-red-50 text-red-600 text-sm font-bold rounded-lg flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 bg-red-600 rounded-full"></span>
+                                    {loginError}
+                                </div>
+                            )}
+                            <button type="submit" disabled={isSubmitting} className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 transform active:scale-95 transition-all flex items-center justify-center gap-2">
+                                {isSubmitting ? 'Creating Account...' : <>Create Account <ArrowRight className="w-5 h-5" /></>}
                             </button>
                         </form>
                     ) : (
                         <form onSubmit={handleLogin} className="space-y-5">
                             <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-2">User ID</label>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Email Address</label>
                                 <div className="relative">
-                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                                     <input
                                         type="text"
                                         value={userId}
                                         onChange={e => setUserId(e.target.value)}
                                         className="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-medium"
-                                        placeholder="Enter your ID"
+                                        placeholder="ravi@gkgroups.com"
                                     />
                                 </div>
                             </div>
@@ -238,10 +264,16 @@ export function Login() {
                                 </div>
                             )}
 
-                            <button type="submit" className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 transform active:scale-95 transition-all flex items-center justify-center gap-2">
+                            <button type="submit" disabled={isSubmitting} className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 transform active:scale-95 transition-all flex items-center justify-center gap-2">
                                 <LogIn className="w-5 h-5" />
-                                Login Securely
+                                {isSubmitting ? 'Signing In...' : 'Login Securely'}
                             </button>
+
+                            {backendOnline && (
+                                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500 text-center">
+                                    Demo user: <span className="font-mono font-bold text-slate-700">ravi@gkgroups.com</span> / <span className="font-mono font-bold text-slate-700">password123</span>
+                                </div>
+                            )}
                         </form>
                     )}
 

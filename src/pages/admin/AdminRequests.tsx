@@ -29,7 +29,7 @@ export function AdminRequests() {
 
         if (status === 'Approved') {
             if (selectedReq.type === 'Join Chit') {
-                const batchId = selectedReq.details?.batchId;
+                const batchId = typeof selectedReq.details?.batchId === 'string' ? selectedReq.details.batchId : undefined;
                 const uid = selectedReq.userId;
                 if (batchId && uid) {
                     const finance = allUserFinances[uid] || { chits: [], loans: [], deposits: [] };
@@ -80,11 +80,9 @@ export function AdminRequests() {
                 const newUser = {
                     id: newUserId,
                     name: selectedReq.userName,
-                    email: selectedReq.details?.email,
-                    phone: selectedReq.details?.phone,
+                    email: typeof selectedReq.details?.email === 'string' ? selectedReq.details.email : undefined,
+                    phone: typeof selectedReq.details?.phone === 'string' ? selectedReq.details.phone : undefined,
                     services: [],
-                    status: 'Active',
-                    joinDate: new Date().toLocaleDateString()
                 };
                 addUser(newUser);
                 // Attach the generated ID back to the request for records
@@ -122,10 +120,10 @@ export function AdminRequests() {
                 </div>
 
                 <div className="flex items-center gap-2 bg-white p-1 rounded-xl shadow-sm border border-slate-200">
-                    {['Pending', 'Approved', 'Rejected', 'All'].map(f => (
+                    {(['Pending', 'Approved', 'Rejected', 'All'] as const).map(f => (
                         <button
                             key={f}
-                            onClick={() => setFilter(f as any)}
+                            onClick={() => setFilter(f)}
                             className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-colors ${filter === f ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
                                 }`}
                         >

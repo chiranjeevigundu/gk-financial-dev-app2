@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { useGlobal } from '../../context/GlobalContext';
 import { formatINR, isTop1Bidder } from '../../utils/helpers';
 import { TimerDigits } from '../../components/TimerDigits';
-import type { Bidder } from '../../types';
 import { Users, AlertCircle, Info, Calendar, Landmark, ArrowDownRight, TrendingDown, Key, Clock, Activity } from 'lucide-react';
 
 export function ChitFunds() {
-    const { user, adminUser, auctionConfig, auctionState, setAuctionState, canBid, batches } = useGlobal();
+    const { user, adminUser, auctionConfig, auctionState, submitLiveBid, socketConnected, canBid, batches } = useGlobal();
 
     const { dateMonth, chitValue, ticker, roomCode, activeBatchId, activeBatchName, minLoss, lastBid, joinedUsers, joinedUsersList } = auctionConfig;
     const { bidders, running } = auctionState;
@@ -32,12 +31,11 @@ export function ChitFunds() {
         }
     };
 
-    const placeBid = (percentage: number) => {
+    const placeBid = async (percentage: number) => {
         if (!user && !adminUser) return;
 
         // Admin user override check
-        const activeId = adminUser ? 'ADMIN' : (user?.id || '');
-        const activeName = adminUser ? 'Admin' : (user?.name || '');
+        const activeId = adminUser ? adminUser.id : (user?.id || '');
 
         if (!joined) {
             showErr('Enter room code to join the auction');
@@ -61,14 +59,10 @@ export function ChitFunds() {
 
         // Fixed increment purely based on Chit Value * percentage
         const inc = Math.floor(chitValue * (percentage / 100));
-
-        setAuctionState(prev => {
-            const nextCurrentLoss = prev.currentLoss + inc;
-            const me: Bidder = { userId: activeId, name: activeName, loss: nextCurrentLoss };
-            const others = prev.bidders.filter(b => b.userId !== activeId);
-            const updated = [me, ...others].sort((a, b) => b.loss - a.loss).slice(0, 3);
-            return { ...prev, bidders: updated, currentLoss: nextCurrentLoss };
-        });
+        const res = await submitLiveBid(inc);
+        if (!res.ok) {
+            showErr(res.error || 'Could not place bid');
+        }
     };
 
     if (!joined) {
@@ -79,20 +73,29 @@ export function ChitFunds() {
                         <Users className="w-8 h-8" />
                     </div>
                     <h2 className="text-2xl font-bold text-slate-900 mb-2">Enter Auction Room</h2>
-                    <p className="text-slate-500 mb-8">Please enter the room code provided by the admin to join the live auction.</p>
-                    <div className="space-y-4">
+                    <p className="text-slate-500 mb-6">Please enter the room code provided by the admin to join the live auction.</p>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            tryJoin();
+                        }}
+                        className="space-y-4"
+                    >
                         <input
                             type="text"
                             value={roomInput}
                             onChange={(e) => setRoomInput(e.target.value)}
                             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-center text-lg tracking-widest font-mono uppercase"
-                            placeholder="GK-XXXXXX"
+                            placeholder={roomCode || 'GK-XXXXXX'}
                         />
-                        <button onClick={tryJoin} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-indigo-200">
+                        <button type="submit" className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-indigo-200">
                             Join Room
                         </button>
+                        <p className="text-xs text-slate-400">
+                            Active room code: <span className="font-mono font-bold text-slate-600">{roomCode}</span>
+                        </p>
                         {err && <div className="flex items-center justify-center gap-2 text-red-500 text-sm bg-red-50 py-2 rounded-lg"><AlertCircle className="w-4 h-4" />{err}</div>}
-                    </div>
+                    </form>
                 </div>
             </div>
         );
@@ -103,7 +106,7 @@ export function ChitFunds() {
     const highestInterest = highestBidder ? ((highestBidder.loss / chitValue) * 100).toFixed(2) : ((minLoss / chitValue) * 100).toFixed(2);
 
     // Check if the current user is locked out
-    const currentId = adminUser ? 'ADMIN' : (user?.id || '');
+    const currentId = adminUser ? adminUser.id : (user?.id || '');
     const isLockedOut = !canBid(currentId, activeBatchId || '');
 
     // Get completed batches to show in results
@@ -126,7 +129,7 @@ export function ChitFunds() {
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                         </span>
-                        Live Session Active
+                        {socketConnected ? 'Live Socket Connected' : 'Live Session Active'}
                     </div>
                     <h1 className="text-4xl md:text-5xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-indigo-100 to-indigo-300 drop-shadow-sm uppercase">
                         GK Groups Live Auction
@@ -187,26 +190,26 @@ export function ChitFunds() {
                                         {completedBatches.length > 0 ? completedBatches.map(b => (
                                             <tr key={b.id} className="hover:bg-slate-50">
                                                 <td className="p-2 font-mono text-slate-500">{b.name}</td>
-                                                <td className="p-2 font-bold text-slate-700">Winner</td>
+                                                <td className="p-2 font-bold text-slate-700">Completed</td>
                                                 <td className="p-2 text-rose-600 font-bold">₹{formatINR(b.subscription)}</td>
                                                 <td className="p-2 text-emerald-600 font-bold">₹{formatINR(b.value)}</td>
                                             </tr>
                                         )) : (
-                                            <tr><td colSpan={4} className="p-4 text-center text-slate-400 italic">No recent actuals</td></tr>
+                                            <>
+                                                <tr className="border-b py-1 hover:bg-slate-50">
+                                                    <td className="p-2 font-mono text-slate-500">GK-A1</td>
+                                                    <td className="p-2 font-bold text-slate-700">Ravi K.</td>
+                                                    <td className="p-2 text-rose-600 font-bold">₹1.2L</td>
+                                                    <td className="p-2 text-emerald-600 font-bold">₹3.8L</td>
+                                                </tr>
+                                                <tr className="border-b py-1 hover:bg-slate-50">
+                                                    <td className="p-2 font-mono text-slate-500">GK-B2</td>
+                                                    <td className="p-2 font-bold text-slate-700">Anita</td>
+                                                    <td className="p-2 text-rose-600 font-bold">₹90k</td>
+                                                    <td className="p-2 text-emerald-600 font-bold">₹4.1L</td>
+                                                </tr>
+                                            </>
                                         )}
-                                        {/* Fallback Mock Data */}
-                                        <tr className="border-b py-1 hover:bg-slate-50">
-                                            <td className="p-2 font-mono text-slate-500">GK-A1</td>
-                                            <td className="p-2 font-bold text-slate-700">Ravi K.</td>
-                                            <td className="p-2 text-rose-600 font-bold">₹1.2L</td>
-                                            <td className="p-2 text-emerald-600 font-bold">₹3.8L</td>
-                                        </tr>
-                                        <tr className="border-b py-1 hover:bg-slate-50">
-                                            <td className="p-2 font-mono text-slate-500">GK-B2</td>
-                                            <td className="p-2 font-bold text-slate-700">Anita</td>
-                                            <td className="p-2 text-rose-600 font-bold">₹90k</td>
-                                            <td className="p-2 text-emerald-600 font-bold">₹4.1L</td>
-                                        </tr>
                                     </tbody>
                                 </table>
                             </div>

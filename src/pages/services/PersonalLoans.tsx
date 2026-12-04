@@ -4,7 +4,7 @@ import { formatINR } from '../../utils/helpers';
 import { Wallet, TrendingUp, CheckCircle } from 'lucide-react';
 
 export function PersonalLoans() {
-    const { user, userFinance, addUserRequest } = useGlobal();
+    const { user, userFinance, addUserRequest, applyForLoan } = useGlobal();
     const [activeTab, setActiveTab] = useState<'loans' | 'interest' | 'calculator'>('loans');
 
     // Calculator State
@@ -28,28 +28,28 @@ export function PersonalLoans() {
                 <div className="flex bg-white rounded-xl p-1 shadow-sm border border-slate-100">
                     <button
                         onClick={() => setActiveTab('loans')}
-                        className={`px - 6 py - 2 rounded - lg font - medium text - sm transition - all flex items - center gap - 2 ${activeTab === 'loans'
+                        className={`px-6 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${activeTab === 'loans'
                             ? 'bg-indigo-600 text-white shadow-md'
                             : 'text-slate-600 hover:bg-slate-50'
-                            } `}
+                            }`}
                     >
                         🏦 Active Loans Dashboard
                     </button>
                     <button
                         onClick={() => setActiveTab('interest')}
-                        className={`px - 6 py - 2 rounded - lg font - medium text - sm transition - all flex items - center gap - 2 ${activeTab === 'interest'
+                        className={`px-6 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${activeTab === 'interest'
                             ? 'bg-indigo-600 text-white shadow-md'
                             : 'text-slate-600 hover:bg-slate-50'
-                            } `}
+                            }`}
                     >
                         📈 Interest Services
                     </button>
                     <button
                         onClick={() => setActiveTab('calculator')}
-                        className={`px - 6 py - 2 rounded - lg font - medium text - sm transition - all flex items - center gap - 2 ${activeTab === 'calculator'
+                        className={`px-6 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${activeTab === 'calculator'
                             ? 'bg-indigo-600 text-white shadow-md'
                             : 'text-slate-600 hover:bg-slate-50'
-                            } `}
+                            }`}
                     >
                         🧮 EMI Calculator
                     </button>
@@ -60,14 +60,24 @@ export function PersonalLoans() {
             <div className="min-h-[500px]">
                 {activeTab === 'loans' && (
                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
-                        <h2 className="text-2xl font-black text-slate-900 mb-6 flex items-center gap-3">
-                            <span className="text-3xl">🏦</span> Active Loans Dashboard
-                        </h2>
+                        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+                            <h2 className="text-2xl font-black text-slate-900 flex items-center gap-3">
+                                <span className="text-3xl">🏦</span> Active Loans Dashboard
+                            </h2>
+                            <button
+                                onClick={() => setActiveTab('calculator')}
+                                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-200 transition-colors"
+                            >
+                                + Apply for New Loan
+                            </button>
+                        </div>
 
                         {userFinance?.loans && userFinance.loans.length > 0 ? (
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                                 {userFinance.loans.map((loan) => {
-                                    const progressPercent = Math.min(100, Math.round(((loan.amount - loan.pendingPrincipal) / loan.amount) * 100));
+                                    const progressPercent = loan.amount > 0
+                                        ? Math.max(0, Math.min(100, Math.round(((loan.amount - loan.pendingPrincipal) / loan.amount) * 100)))
+                                        : 0;
 
                                     return (
                                         <div key={loan.id} className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100 p-8 relative overflow-hidden group">
@@ -96,7 +106,7 @@ export function PersonalLoans() {
                                                         <span className="font-black text-amber-600">{progressPercent}%</span>
                                                     </div>
                                                     <div className="w-full h-4 bg-slate-100 rounded-full overflow-hidden shadow-inner border border-slate-200/60">
-                                                        <div className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 rounded-full relative" style={{ width: `${progressPercent}% ` }}>
+                                                        <div className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 rounded-full relative" style={{ width: `${progressPercent}%` }}>
                                                             <div className="absolute inset-0 bg-white/20 w-full h-1"></div>
                                                         </div>
                                                     </div>
@@ -139,15 +149,20 @@ export function PersonalLoans() {
                                 <h3 className="text-lg font-bold text-slate-900 mb-2">No Open Loans</h3>
                                 <p className="text-slate-500">You don't have any active loans at the moment.</p>
                                 <button
-                                    onClick={() => {
+                                    onClick={async () => {
                                         if (!user) return alert('Please log in first.');
+                                        const res = await applyForLoan(calcAmount, calcRate, calcMonths);
+                                        if (!res.ok) {
+                                            alert(res.error || 'Could not submit loan application');
+                                            return;
+                                        }
                                         addUserRequest({
                                             userId: user.id,
                                             userName: user.name,
                                             type: 'New Loan',
-                                            details: { note: 'User expressed interest in a new loan.' }
+                                            details: { amount: calcAmount, interestRate: calcRate, termMonths: calcMonths }
                                         });
-                                        alert('Loan request sent to Admin!');
+                                        alert('Loan application submitted successfully!');
                                     }}
                                     className="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors"
                                 >
@@ -328,16 +343,40 @@ export function PersonalLoans() {
                                             </div>
                                         </div>
 
-                                        {/* Beautiful CSS Donut Chart */}
-                                        <div className="pt-6 flex justify-center">
-                                            <div className="w-32 h-32 rounded-full border-[12px] border-rose-500 relative flex items-center justify-center shadow-[inset_0_0_20px_rgba(0,0,0,0.5)]">
-                                                <div className="absolute inset-[-12px] rounded-full border-[12px] border-indigo-500 shadow-lg"
-                                                    style={{ clipPath: `polygon(0 0, 100 % 0, 100 % ${100 - (totalInterest / totalPayment) * 100} %, 0 ${100 - (totalInterest / totalPayment) * 100} %)` }}></div>
-                                                <div className="text-center leading-tight">
+                                        {/* Accurate Radial CSS Donut Chart */}
+                                        <div className="pt-4 flex flex-col items-center gap-6">
+                                            <div
+                                                className="w-36 h-36 rounded-full relative flex items-center justify-center shadow-lg"
+                                                style={{
+                                                    background: `conic-gradient(#6366f1 0% ${(calcAmount / totalPayment) * 100}%, #f43f5e ${(calcAmount / totalPayment) * 100}% 100%)`
+                                                }}
+                                            >
+                                                <div className="w-24 h-24 rounded-full bg-slate-900 flex flex-col items-center justify-center text-center leading-tight shadow-inner">
                                                     <span className="block text-2xl font-black">{(calcAmount / totalPayment * 100).toFixed(0)}%</span>
                                                     <span className="text-[10px] text-indigo-300 font-bold uppercase">Principal</span>
                                                 </div>
                                             </div>
+                                            <button
+                                                onClick={async () => {
+                                                    if (!user) return alert('Please log in first.');
+                                                    const res = await applyForLoan(calcAmount, calcRate, calcMonths);
+                                                    if (!res.ok) {
+                                                        alert(res.error || 'Could not submit loan application');
+                                                        return;
+                                                    }
+                                                    addUserRequest({
+                                                        userId: user.id,
+                                                        userName: user.name,
+                                                        type: 'New Loan',
+                                                        details: { amount: calcAmount, interestRate: calcRate, termMonths: calcMonths }
+                                                    });
+                                                    alert(`Loan application for ₹${formatINR(calcAmount)} (${calcMonths} mos @ ${calcRate}%) submitted!`);
+                                                    setActiveTab('loans');
+                                                }}
+                                                className="w-full py-3 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-indigo-500/30"
+                                            >
+                                                Apply for ₹{formatINR(calcAmount)} Loan
+                                            </button>
                                         </div>
                                     </div>
                                 </div>

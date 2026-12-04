@@ -1,4 +1,4 @@
-import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useGlobal } from '../../context/GlobalContext';
 import { useState } from 'react';
 import {
@@ -21,22 +21,22 @@ import {
 export function AdminLayout() {
     const navigate = useNavigate();
     const location = useLocation();
-    const { adminUser, setAdminUser } = useGlobal();
+    const { adminUser, logoutAdmin, userRequests } = useGlobal();
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const pendingRequestsCount = userRequests.filter(r => r.status === 'Pending').length;
 
     const onLogout = () => {
-        setAdminUser(null);
+        logoutAdmin();
         navigate('/admin');
     };
 
     const onExit = () => {
-        setAdminUser(null);
+        logoutAdmin();
         navigate('/');
     };
 
     if (!adminUser) {
-        navigate('/admin');
-        return null;
+        return <Navigate to="/admin" replace />;
     }
 
     const tabs = [
@@ -97,7 +97,12 @@ export function AdminLayout() {
                                     }`}
                             >
                                 <tab.icon className={`w-5 h-5 ${isActive ? 'text-white' : 'text-slate-500 group-hover:text-white'}`} />
-                                <span>{tab.name}</span>
+                                <span className="flex-1">{tab.name}</span>
+                                {tab.path === '/admin/messages' && pendingRequestsCount > 0 && (
+                                    <span className="px-2 py-0.5 text-[10px] font-black rounded-full bg-rose-500 text-white">
+                                        {pendingRequestsCount}
+                                    </span>
+                                )}
                             </Link>
                         );
                     })}

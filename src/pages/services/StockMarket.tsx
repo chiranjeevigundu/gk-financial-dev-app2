@@ -1,8 +1,19 @@
 import { useState } from 'react';
 import { TrendingUp, Activity, ArrowUpRight, ArrowDownRight, RefreshCw, Zap } from 'lucide-react';
 
+type RangeKey = '1D' | '1W' | '1M' | '1Y' | 'ALL';
+
+const RANGE_DATA: Record<RangeKey, { value: string; change: string; points: string; endY: number; labels: string[] }> = {
+    '1D': { value: '₹12,45,670', change: '+0.8%', points: '0,160 50,150 100,155 150,140 200,145 250,130 300,120 350,125 400,110 450,105 500,95', endY: 95, labels: ['09:30', '10:30', '11:30', '12:30', '14:00', '15:30'] },
+    '1W': { value: '₹12,45,670', change: '+3.1%', points: '0,190 50,175 100,185 150,160 200,150 250,140 300,130 350,115 400,105 450,85 500,75', endY: 75, labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] },
+    '1M': { value: '₹12,45,670', change: '+14.2%', points: '0,200 50,180 100,210 150,150 200,160 250,90 300,110 350,50 400,70 450,20 500,40', endY: 40, labels: ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4', 'Now', 'Proj'] },
+    '1Y': { value: '₹12,45,670', change: '+26.5%', points: '0,220 50,205 100,190 150,180 200,155 250,140 300,115 350,95 400,75 450,45 500,25', endY: 25, labels: ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'] },
+    'ALL': { value: '₹12,45,670', change: '+68.4%', points: '0,235 50,225 100,210 150,195 200,170 250,155 300,125 350,90 400,65 450,35 500,15', endY: 15, labels: ['2021', '2022', '2023', '2024', '2025', '2026'] },
+};
+
 export function StockMarket() {
-    const [selectedRange, setSelectedRange] = useState('1M');
+    const [selectedRange, setSelectedRange] = useState<RangeKey>('1M');
+    const activeChart = RANGE_DATA[selectedRange];
 
     // Mock stock data
     const topGainers = [
@@ -60,16 +71,16 @@ export function StockMarket() {
                             <div>
                                 <h3 className="text-slate-400 font-bold text-sm tracking-widest uppercase mb-1">Portfolio Value</h3>
                                 <div className="text-4xl font-black text-white tracking-tight flex items-center gap-4">
-                                    ₹12,45,670
+                                    {activeChart.value}
                                     <span className="text-emerald-400 text-sm font-bold flex items-center bg-emerald-400/10 px-2 py-1 rounded-lg">
-                                        <TrendingUp className="w-4 h-4 mr-1" /> +14.2%
+                                        <TrendingUp className="w-4 h-4 mr-1" /> {activeChart.change}
                                     </span>
                                 </div>
                             </div>
 
                             {/* Time Selectors */}
                             <div className="flex bg-slate-800 rounded-xl p-1">
-                                {['1D', '1W', '1M', '1Y', 'ALL'].map(range => (
+                                {(['1D', '1W', '1M', '1Y', 'ALL'] as const).map(range => (
                                     <button
                                         key={range}
                                         onClick={() => setSelectedRange(range)}
@@ -89,7 +100,7 @@ export function StockMarket() {
                             </div>
 
                             {/* Glowing Chart Line (SVG styling via CSS) */}
-                            <svg className="absolute inset-0 w-full h-full" preserveAspectRatio="none">
+                            <svg viewBox="0 0 500 250" className="absolute inset-0 w-full h-full overflow-visible" preserveAspectRatio="none">
                                 <defs>
                                     <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
                                         <stop offset="0%" stopColor="#818cf8" stopOpacity="0.5" />
@@ -97,32 +108,32 @@ export function StockMarket() {
                                     </linearGradient>
                                 </defs>
                                 <polyline
-                                    points="0,200 50,180 100,210 150,150 200,160 250,90 300,110 350,50 400,70 450,20 500,40"
+                                    points={activeChart.points}
                                     className="stroke-indigo-400 stroke-[3] fill-none drop-shadow-[0_0_8px_rgba(129,140,248,0.8)]"
                                     vectorEffect="non-scaling-stroke"
                                 />
                                 <polygon
-                                    points="0,250 0,200 50,180 100,210 150,150 200,160 250,90 300,110 350,50 400,70 450,20 500,40 500,250"
+                                    points={`0,250 ${activeChart.points} 500,250`}
                                     fill="url(#chartGradient)"
                                 />
 
                                 {/* Pulse Point at end */}
-                                <circle cx="500" cy="40" r="4" fill="#818cf8" className="animate-ping shadow-[0_0_10px_#818cf8]" />
-                                <circle cx="500" cy="40" r="4" fill="#fff" />
+                                <circle cx="500" cy={activeChart.endY} r="5" fill="#818cf8" opacity="0.5" />
+                                <circle cx="500" cy={activeChart.endY} r="4" fill="#fff" />
                             </svg>
 
                             {/* Axis Labels */}
                             <div className="absolute -bottom-6 w-full flex justify-between text-xs text-slate-500 font-mono">
-                                <span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span>
+                                {activeChart.labels.map(lbl => <span key={lbl}>{lbl}</span>)}
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Right Side Widgets */}
-                <div className="space-y-6">
+                <div className="flex flex-col gap-6">
                     {/* Market Movers 3D Widget */}
-                    <div className="bg-white rounded-3xl p-6 shadow-xl shadow-slate-200/50 border border-slate-100 flex flex-col justify-between h-[50%]">
+                    <div className="bg-white rounded-3xl p-6 shadow-xl shadow-slate-200/50 border border-slate-100 flex flex-col justify-between">
                         <div className="flex justify-between items-center mb-6">
                             <h3 className="font-black text-slate-800 flex items-center gap-2">
                                 <Zap className="w-5 h-5 text-amber-500" /> Top Movers
@@ -151,7 +162,7 @@ export function StockMarket() {
                     </div>
 
                     {/* Crypto Pulse */}
-                    <div className="bg-gradient-to-br from-indigo-900 via-purple-900 to-black rounded-3xl p-6 text-white shadow-xl shadow-purple-900/40 relative overflow-hidden h-[45%] flex flex-col justify-center">
+                    <div className="bg-gradient-to-br from-indigo-900 via-purple-900 to-black rounded-3xl p-6 text-white shadow-xl shadow-purple-900/40 relative overflow-hidden flex flex-col justify-center">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-fuchsia-500/30 rounded-full blur-2xl"></div>
                         <h3 className="font-black text-white/90 mb-4 flex items-center gap-2 relative z-10">
                             <Activity className="w-5 h-5 text-fuchsia-400" /> Crypto Pulse

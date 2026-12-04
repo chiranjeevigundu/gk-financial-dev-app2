@@ -1,19 +1,31 @@
 import { useState } from 'react';
-import { CreditCard, ShoppingBag, Coffee, Car, Smartphone, Activity } from 'lucide-react';
+import { CreditCard, ShoppingBag, Coffee, Car, Smartphone, Activity, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { formatINR } from '../../utils/helpers';
+import { useGlobal } from '../../context/GlobalContext';
 
 export function CreditCards() {
+    const { user } = useGlobal();
     const [isFlipped, setIsFlipped] = useState(false);
+    const [isBlocked, setIsBlocked] = useState(false);
+    const [creditLimit, setCreditLimit] = useState(150000);
+    const [paidAmount, setPaidAmount] = useState(0);
+    const [actionMessage, setActionMessage] = useState<string | null>(null);
 
     const spendData = [
-        { category: 'Shopping', amount: 15400, color: 'bg-rose-500', icon: ShoppingBag },
-        { category: 'Dining', amount: 8200, color: 'bg-amber-500', icon: Coffee },
-        { category: 'Transport', amount: 4500, color: 'bg-sky-500', icon: Car },
-        { category: 'Utilities', amount: 3100, color: 'bg-emerald-500', icon: Smartphone },
+        { category: 'Shopping', amount: 15400, color: 'bg-rose-500', shadow: 'shadow-rose-500/30', icon: ShoppingBag },
+        { category: 'Dining', amount: 8200, color: 'bg-amber-500', shadow: 'shadow-amber-500/30', icon: Coffee },
+        { category: 'Transport', amount: 4500, color: 'bg-sky-500', shadow: 'shadow-sky-500/30', icon: Car },
+        { category: 'Utilities', amount: 3100, color: 'bg-emerald-500', shadow: 'shadow-emerald-500/30', icon: Smartphone },
     ];
 
-    const totalSpend = spendData.reduce((acc, curr) => acc + curr.amount, 0);
-    const creditLimit = 150000;
+    const baseSpend = spendData.reduce((acc, curr) => acc + curr.amount, 0);
+    const totalSpend = Math.max(0, baseSpend - paidAmount);
+    const cardholderName = (user?.name || 'GK MEMBER').toUpperCase();
+
+    const showFeedback = (msg: string) => {
+        setActionMessage(msg);
+        setTimeout(() => setActionMessage(null), 4000);
+    };
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
@@ -58,7 +70,7 @@ export function CreditCards() {
                                     <div className="flex justify-between items-end mt-4">
                                         <div className="text-xs uppercase tracking-widest text-slate-400 font-bold">
                                             Cardholder Name<br />
-                                            <span className="text-sm md:text-base text-slate-200">JOHN DOE</span>
+                                            <span className="text-sm md:text-base text-slate-200">{cardholderName}</span>
                                         </div>
                                         <div className="text-xs uppercase tracking-widest text-slate-400 font-bold text-right">
                                             Valid Thru<br />
@@ -66,6 +78,12 @@ export function CreditCards() {
                                         </div>
                                     </div>
                                 </div>
+                                {isBlocked && (
+                                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 z-20">
+                                        <ShieldAlert className="w-10 h-10 text-rose-400" />
+                                        <span className="font-black tracking-widest uppercase text-rose-400 text-sm">Card Temporarily Frozen</span>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Back of Card */}
@@ -123,7 +141,7 @@ export function CreditCards() {
                                 const percent = Math.round((item.amount / totalSpend) * 100);
                                 return (
                                     <div key={idx} className="flex items-center gap-4 bg-white hover:bg-slate-50 p-3 rounded-2xl transition-colors border border-transparent hover:border-slate-100 cursor-pointer group">
-                                        <div className={`w-12 h-12 rounded-xl text-white flex items-center justify-center shadow-lg ${item.color} shadow-${item.color.replace('bg-', '')}/30 group-hover:scale-110 transition-transform`}>
+                                        <div className={`w-12 h-12 rounded-xl text-white flex items-center justify-center shadow-lg ${item.color} ${item.shadow} group-hover:scale-110 transition-transform`}>
                                             <Icon className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
@@ -143,31 +161,61 @@ export function CreditCards() {
                 </div>
             </div>
 
+            {actionMessage && (
+                <div className="p-4 bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-2xl font-bold text-sm flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-indigo-600 shrink-0" />
+                    <span>{actionMessage}</span>
+                </div>
+            )}
+
             {/* Quick Actions */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
-                <button className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-indigo-600 group">
+                <button
+                    onClick={() => {
+                        if (totalSpend === 0) return showFeedback('Your credit card bill is already settled!');
+                        setPaidAmount(baseSpend);
+                        showFeedback(`Paid outstanding bill of ₹${formatINR(totalSpend)}!`);
+                    }}
+                    className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-indigo-600 group"
+                >
                     <div className="w-12 h-12 rounded-full bg-indigo-50 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                         <Activity className="w-6 h-6" />
                     </div>
-                    <span className="font-bold text-sm text-slate-700">Pay Bill</span>
+                    <span className="font-bold text-sm text-slate-700">{totalSpend === 0 ? 'Bill Paid ✓' : 'Pay Bill'}</span>
                 </button>
-                <button className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-emerald-600 group">
+                <button
+                    onClick={() => showFeedback('You have 12,000 GK Reward Points (worth ₹3,000 cashback) available to redeem.')}
+                    className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-emerald-600 group"
+                >
                     <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
                         <ShoppingBag className="w-6 h-6" />
                     </div>
                     <span className="font-bold text-sm text-slate-700">Rewards (12K)</span>
                 </button>
-                <button className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-sky-600 group">
+                <button
+                    onClick={() => {
+                        const nextLimit = creditLimit >= 300000 ? 150000 : creditLimit + 50000;
+                        setCreditLimit(nextLimit);
+                        showFeedback(`Card spend limit updated to ₹${formatINR(nextLimit)}.`);
+                    }}
+                    className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-sky-600 group"
+                >
                     <div className="w-12 h-12 rounded-full bg-sky-50 flex items-center justify-center group-hover:bg-sky-600 group-hover:text-white transition-colors">
                         <Car className="w-6 h-6" />
                     </div>
                     <span className="font-bold text-sm text-slate-700">Manage Limits</span>
                 </button>
-                <button className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-rose-600 group">
+                <button
+                    onClick={() => {
+                        setIsBlocked(prev => !prev);
+                        showFeedback(isBlocked ? 'Card unfrozen and ready for transactions.' : 'Card has been temporarily frozen.');
+                    }}
+                    className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-rose-600 group"
+                >
                     <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition-colors">
-                        <Coffee className="w-6 h-6" />
+                        <ShieldAlert className="w-6 h-6" />
                     </div>
-                    <span className="font-bold text-sm text-slate-700">Block Card</span>
+                    <span className="font-bold text-sm text-slate-700">{isBlocked ? 'Unblock Card' : 'Block Card'}</span>
                 </button>
             </div>
         </div>

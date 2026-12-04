@@ -3,8 +3,52 @@
 export const LOGO_URL = "/gk_groups_logo_1763895416033.png";
 export const logoSrc = LOGO_URL;
 
+export interface DemoUserRecord {
+    personal: {
+        userId: string;
+        contact: string;
+        altContact: string;
+        home: string;
+        office: string;
+        name: string;
+    };
+    chits: Array<{
+        id: string;
+        value: number;
+        taken: boolean;
+        remaining: number;
+        paid: number;
+        joinedOn: string;
+        monthTaken: string | null;
+        loss: number;
+    }>;
+    loans: {
+        name: string;
+        loanAmount: number;
+        takenDate: string;
+        expiry: string;
+        interest: number;
+        perMonth: number;
+        paidInterest: number;
+        paidPrincipal: number;
+        balance: number;
+        fines: number;
+    };
+    credits: {
+        name: string;
+        amount: number;
+        givenOn: string;
+        expiry: string;
+        interest: number;
+        interestReceived: number;
+        principalReceived: number;
+        balance: number;
+        otherDues: number;
+    };
+}
+
 // ===== Mock Users DB (for demo auth) =====
-export const DEMO_USERS: Record<string, any> = {
+export const DEMO_USERS: Record<string, DemoUserRecord> = {
     GK2025_0012: {
         personal: { userId: 'GK2025-0012', contact: '+91-9999999999', altContact: '+91-8888888888', home: '123 MG Road, Hyderabad, TS', office: 'GK Groups HQ, Banjara Hills, Hyderabad', name: 'Ravi Kumar' },
         chits: [

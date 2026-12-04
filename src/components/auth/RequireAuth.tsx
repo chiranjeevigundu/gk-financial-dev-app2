@@ -1,9 +1,10 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useGlobal } from '../../context/GlobalContext';
 import { Lock } from 'lucide-react';
 
 export function RequireAuth({ children }: { children: React.JSX.Element }) {
-    const { user, setShowLoginModal } = useGlobal();
+    const { user } = useGlobal();
 
     if (!user) {
         return (
@@ -15,12 +16,12 @@ export function RequireAuth({ children }: { children: React.JSX.Element }) {
                 <p className="text-slate-500 max-w-md mb-8 text-lg">
                     Please login to access this premium service.
                 </p>
-                <button
-                    onClick={() => setShowLoginModal(true)}
+                <Link
+                    to="/login"
                     className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 transform hover:-translate-y-1 transition-all"
                 >
                     Open Login
-                </button>
+                </Link>
             </div>
         );
     }

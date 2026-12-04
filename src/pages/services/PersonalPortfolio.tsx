@@ -4,9 +4,12 @@ import { formatINR } from '../../utils/helpers';
 import { PieChart, Landmark, CreditCard, Edit3, TrendingUp, TrendingDown, Briefcase, Activity, CheckCircle2, X } from 'lucide-react';
 
 export function PersonalPortfolio() {
-    const { userFinance, user } = useGlobal();
+    const { userFinance, user, addUserRequest } = useGlobal();
     const [showEditModal, setShowEditModal] = useState(false);
     const [requestSent, setRequestSent] = useState(false);
+    const [updateCategory, setUpdateCategory] = useState('Credit Card Dues');
+    const [updateValue, setUpdateValue] = useState('');
+    const [updateDetails, setUpdateDetails] = useState('');
 
     // Active real data
     const chits = userFinance?.chits || [];
@@ -41,10 +44,24 @@ export function PersonalPortfolio() {
 
     const handleRequestEdit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (user) {
+            addUserRequest({
+                userId: user.id,
+                userName: user.name,
+                type: 'Portfolio Update',
+                details: {
+                    category: updateCategory,
+                    value: Number(updateValue) || 0,
+                    notes: updateDetails
+                }
+            });
+        }
         setRequestSent(true);
         setTimeout(() => {
             setShowEditModal(false);
             setRequestSent(false);
+            setUpdateValue('');
+            setUpdateDetails('');
         }, 2500);
     };
 
@@ -285,7 +302,11 @@ export function PersonalPortfolio() {
                                     <div className="space-y-4">
                                         <div>
                                             <label className="block text-sm font-bold text-slate-700 mb-1">Category to Update</label>
-                                            <select className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 font-medium text-slate-700">
+                                            <select
+                                                value={updateCategory}
+                                                onChange={(e) => setUpdateCategory(e.target.value)}
+                                                className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 font-medium text-slate-700"
+                                            >
                                                 <option>Credit Card Dues</option>
                                                 <option>External Loan Modification</option>
                                                 <option>Mutual Fund Additions</option>
@@ -296,11 +317,11 @@ export function PersonalPortfolio() {
                                         </div>
                                         <div>
                                             <label className="block text-sm font-bold text-slate-700 mb-1">Current/New Value (₹)</label>
-                                            <input type="number" placeholder="e.g. 50000" required className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 font-medium text-slate-700" />
+                                            <input type="number" value={updateValue} onChange={(e) => setUpdateValue(e.target.value)} placeholder="e.g. 50000" required className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 font-medium text-slate-700" />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-bold text-slate-700 mb-1">Additional Details</label>
-                                            <textarea rows={3} placeholder="Please provide proof/details of this change..." required className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 font-medium text-slate-700 resize-none"></textarea>
+                                            <textarea rows={3} value={updateDetails} onChange={(e) => setUpdateDetails(e.target.value)} placeholder="Please provide proof/details of this change..." required className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 font-medium text-slate-700 resize-none"></textarea>
                                         </div>
                                     </div>
                                     <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1">

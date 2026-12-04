@@ -4,7 +4,7 @@ import { AdminTable } from '../../components/admin/AdminTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { ConfirmModal } from '../../components/admin/ConfirmModal';
 import { Plus, Users, ArrowLeft, Clock, Key, FileText, Trash2, Save, X } from 'lucide-react';
-import type { UserLite, ChitBatch, UserFinance, UserLoan, UserChit } from '../../types';
+import type { UserLite, ChitBatch, UserFinance, UserLoan, UserChit, UserDeposit } from '../../types';
 
 export function AdminUsers() {
     const { allUsers, addUser, updateUser, deleteUser, allUserFinances, updateUserFinance, batches } = useGlobal();
@@ -86,7 +86,7 @@ export function AdminUsers() {
     };
 
     // Helper to update a loan in the list
-    const updateLoan = (idx: number, field: string, val: any) => {
+    const updateLoan = <K extends keyof UserLoan>(idx: number, field: K, val: UserLoan[K]) => {
         const newLoans = [...financeData.loans];
         newLoans[idx] = { ...newLoans[idx], [field]: val };
         setFinanceData({ ...financeData, loans: newLoans });
@@ -121,7 +121,7 @@ export function AdminUsers() {
         const batch = batches.find(b => b.id === assignBatchId);
         if (!batch) return;
 
-        const newChits: import('../../types').UserChit[] = [];
+        const newChits: UserChit[] = [];
         for (let i = 0; i < assignChitCount; i++) {
             newChits.push({
                 batchId: batch.id,
@@ -146,7 +146,7 @@ export function AdminUsers() {
         setAssignRunningMonth('');
     };
 
-    const updateChit = (idx: number, field: string, val: any) => {
+    const updateChit = <K extends keyof UserChit>(idx: number, field: K, val: UserChit[K]) => {
         const newChits = [...financeData.chits];
         newChits[idx] = { ...newChits[idx], [field]: val };
         setFinanceData({ ...financeData, chits: newChits });
@@ -159,7 +159,7 @@ export function AdminUsers() {
 
     // --- DEPOSITS HELPERS ---
     const addDeposit = () => {
-        const newDep: import('../../types').UserDeposit = {
+        const newDep: UserDeposit = {
             id: `FD-${Date.now()}`,
             amount: 50000,
             interestRate: 1.5, // 1.5% per month
@@ -172,7 +172,7 @@ export function AdminUsers() {
         setFinanceData({ ...financeData, deposits: [...financeData.deposits, newDep] });
     };
 
-    const updateDeposit = (idx: number, field: string, val: any) => {
+    const updateDeposit = <K extends keyof UserDeposit>(idx: number, field: K, val: UserDeposit[K]) => {
         const newDeps = [...financeData.deposits];
         newDeps[idx] = { ...newDeps[idx], [field]: val };
         setFinanceData({ ...financeData, deposits: newDeps });
@@ -224,10 +224,10 @@ export function AdminUsers() {
                 onSubmit={handleSubmit}
             >
                 <div className="flex gap-2 mb-4 border-b border-slate-200 pb-2">
-                    {['Profile', 'Chits', 'Loans', 'Deposits'].map(tab => (
+                    {(['Profile', 'Chits', 'Loans', 'Deposits'] as const).map(tab => (
                         <button
                             key={tab}
-                            onClick={() => setActiveTab(tab as any)}
+                            onClick={() => setActiveTab(tab)}
                             className={`px-3 py-1 rounded-md text-sm font-bold transition-colors ${activeTab === tab ? 'bg-indigo-100 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'
                                 }`}
                         >
@@ -428,7 +428,7 @@ export function AdminUsers() {
                                         <div className="flex items-center gap-2">
                                             <select
                                                 value={loan.status}
-                                                onChange={e => updateLoan(idx, 'status', e.target.value)}
+                                                onChange={e => updateLoan(idx, 'status', e.target.value as UserLoan['status'])}
                                                 className="text-xs bg-white border border-slate-200 px-2 py-1 rounded font-bold text-slate-700"
                                             >
                                                 <option value="Active">Active</option>
@@ -749,6 +749,7 @@ export function AdminUsers() {
 function AdminUserChitDetail({ user, batchId, onBack }: { user: UserLite, batchId: string, onBack: () => void }) {
     const { allUserFinances, updateUserFinance } = useGlobal();
     const [financeData, setFinanceData] = useState<UserFinance>(() => JSON.parse(JSON.stringify(allUserFinances[user.id] || { chits: [], loans: [], deposits: [] })));
+    const [confirmConfig, setConfirmConfig] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void } | null>(null);
     const chitIndex = financeData.chits.findIndex((c: UserChit) => c.batchId === batchId);
 
     if (chitIndex === -1) {
@@ -757,7 +758,9 @@ function AdminUserChitDetail({ user, batchId, onBack }: { user: UserLite, batchI
 
     const chit = financeData.chits[chitIndex];
 
-    const updateField = (field: keyof UserChit, value: any) => {
+    type ChitHistoryRow = UserChit['history'][number];
+
+    const updateField = <K extends keyof UserChit>(field: K, value: UserChit[K]) => {
         const newChits = [...financeData.chits];
         newChits[chitIndex] = { ...newChits[chitIndex], [field]: value };
         setFinanceData({ ...financeData, chits: newChits });
@@ -768,7 +771,7 @@ function AdminUserChitDetail({ user, batchId, onBack }: { user: UserLite, batchI
         updateField('history', [...chit.history, newRow]);
     };
 
-    const updateHistoryRow = (idx: number, field: string, value: any) => {
+    const updateHistoryRow = <K extends keyof ChitHistoryRow>(idx: number, field: K, value: ChitHistoryRow[K]) => {
         const newHistory = [...chit.history];
         newHistory[idx] = { ...newHistory[idx], [field]: value };
         updateField('history', newHistory);
@@ -784,8 +787,6 @@ function AdminUserChitDetail({ user, batchId, onBack }: { user: UserLite, batchI
         alert('User chit details saved successfully!');
         onBack();
     };
-
-    const [confirmConfig, setConfirmConfig] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void } | null>(null);
 
     const handleDeleteUserFromBatch = () => {
         setConfirmConfig({
@@ -878,7 +879,7 @@ function AdminUserChitDetail({ user, batchId, onBack }: { user: UserLite, batchI
                                         <td className="p-2"><input type="number" className="w-full border rounded px-2 py-1 text-emerald-600 font-bold" value={row.amount} onChange={e => updateHistoryRow(idx, 'amount', Number(e.target.value))} /></td>
                                         <td className="p-2"><input type="text" className="w-full border rounded px-2 py-1" value={row.paidOn || ''} onChange={e => updateHistoryRow(idx, 'paidOn', e.target.value)} placeholder="DD/MM/YYYY" /></td>
                                         <td className="p-2">
-                                            <select className="w-full border rounded px-2 py-1 font-bold" value={row.status} onChange={e => updateHistoryRow(idx, 'status', e.target.value)}>
+                                            <select className="w-full border rounded px-2 py-1 font-bold" value={row.status} onChange={e => updateHistoryRow(idx, 'status', e.target.value as ChitHistoryRow['status'])}>
                                                 <option value="Paid">Paid</option>
                                                 <option value="Pending">Pending</option>
                                                 <option value="Overdue">Overdue</option>
@@ -963,6 +964,10 @@ export function AdminChits() {
     };
 
     const handleSubmit = () => {
+        if (!formData.name?.trim()) {
+            alert('Batch name is required!');
+            return;
+        }
         const batchData = formData as ChitBatch;
         if (editingBatch) {
             updateBatch(editingBatch.id, batchData);
@@ -1013,7 +1018,7 @@ export function AdminChits() {
             if (batchMembers.some(m => m.user.id === user.id)) return alert("User is already in this batch.");
 
             const finance = allUserFinances[user.id] || { chits: [], loans: [], deposits: [] };
-            const newChit: import('../../types').UserChit = {
+            const newChit: UserChit = {
                 batchId: batch.id,
                 batchName: batch.name,
                 value: batch.value,
@@ -1257,7 +1262,7 @@ export function AdminChits() {
                         <label className="block text-sm font-bold text-slate-700 mb-1">Status</label>
                         <select
                             value={formData.status || 'Active'}
-                            onChange={e => setFormData({ ...formData, status: e.target.value as any })}
+                            onChange={e => setFormData({ ...formData, status: e.target.value as ChitBatch['status'] })}
                             className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         >
                             <option value="Active">Active</option>

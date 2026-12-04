@@ -4,7 +4,6 @@ import { Save, Plus, Trash2, Layout, Megaphone, Phone } from 'lucide-react';
 import type { CMSConfig, FeatureButton } from '../../types';
 
 export function AdminCMS() {
-    console.log('AdminCMS mounting');
     const { cmsConfig, setCmsConfig } = useGlobal();
     const [formData, setFormData] = useState<CMSConfig>(cmsConfig);
     const [isDirty, setIsDirty] = useState(false);
@@ -296,17 +295,24 @@ export function AdminCMS() {
                                 <p className="text-xs text-slate-500 mb-4">Select the accent color that will be used across the entire user site.</p>
 
                                 <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-                                    {(['indigo', 'emerald', 'amber', 'rose', 'sky', 'violet'] as const).map(color => (
+                                    {([
+                                        { color: 'indigo', active: 'border-indigo-500 bg-indigo-50 scale-105 shadow-md', swatch: 'bg-indigo-500', text: 'text-indigo-700' },
+                                        { color: 'emerald', active: 'border-emerald-500 bg-emerald-50 scale-105 shadow-md', swatch: 'bg-emerald-500', text: 'text-emerald-700' },
+                                        { color: 'amber', active: 'border-amber-500 bg-amber-50 scale-105 shadow-md', swatch: 'bg-amber-500', text: 'text-amber-700' },
+                                        { color: 'rose', active: 'border-rose-500 bg-rose-50 scale-105 shadow-md', swatch: 'bg-rose-500', text: 'text-rose-700' },
+                                        { color: 'sky', active: 'border-sky-500 bg-sky-50 scale-105 shadow-md', swatch: 'bg-sky-500', text: 'text-sky-700' },
+                                        { color: 'violet', active: 'border-violet-500 bg-violet-50 scale-105 shadow-md', swatch: 'bg-violet-500', text: 'text-violet-700' },
+                                    ] as const).map(({ color, active, swatch, text }) => (
                                         <button
                                             key={color}
                                             onClick={() => {
                                                 setFormData({ ...formData, theme: { ...formData.theme, primaryColor: color } });
                                                 setIsDirty(true);
                                             }}
-                                            className={`h-24 rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${formData.theme.primaryColor === color ? `border-${color}-500 bg-${color}-50 scale-105 shadow-md` : 'border-slate-200 hover:border-slate-300'}`}
+                                            className={`h-24 rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${formData.theme.primaryColor === color ? active : 'border-slate-200 hover:border-slate-300'}`}
                                         >
-                                            <div className={`w-8 h-8 rounded-full mb-2 bg-${color}-500 shadow-sm`}></div>
-                                            <span className={`text-xs font-bold uppercase ${formData.theme.primaryColor === color ? `text-${color}-700` : 'text-slate-500'}`}>{color}</span>
+                                            <div className={`w-8 h-8 rounded-full mb-2 ${swatch} shadow-sm`}></div>
+                                            <span className={`text-xs font-bold uppercase ${formData.theme.primaryColor === color ? text : 'text-slate-500'}`}>{color}</span>
                                         </button>
                                     ))}
                                 </div>

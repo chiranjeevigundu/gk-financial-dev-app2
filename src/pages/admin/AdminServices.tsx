@@ -52,7 +52,7 @@ export function AdminLoans() {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {allLoans.length === 0 ? (
-                            <tr><td colSpan={5} className="p-8 text-center text-slate-400">No loans found.</td></tr>
+                            <tr><td colSpan={6} className="p-8 text-center text-slate-400">No loans found.</td></tr>
                         ) : (
                             allLoans.map(({ user, loan }) => (
                                 <tr key={loan.id} className="hover:bg-slate-50">
@@ -160,7 +160,7 @@ export function AdminDeposits() {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {allDeposits.length === 0 ? (
-                            <tr><td colSpan={5} className="p-8 text-center text-slate-400">No deposits found.</td></tr>
+                            <tr><td colSpan={6} className="p-8 text-center text-slate-400">No deposits found.</td></tr>
                         ) : (
                             allDeposits.map(({ user, dep }) => (
                                 <tr key={dep.id} className="hover:bg-slate-50">

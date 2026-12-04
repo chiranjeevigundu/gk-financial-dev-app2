@@ -7,3 +7,7 @@ dist-ssr/
 coverage/
 .npm
 .yarn-integrity
+
+# dev debug output
+*_errors.txt
+*_output.txt

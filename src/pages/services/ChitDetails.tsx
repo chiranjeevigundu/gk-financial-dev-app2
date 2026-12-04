@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useGlobal } from '../../context/GlobalContext';
 import { formatINR } from '../../utils/helpers';
-import { List, CheckCircle, Clock } from 'lucide-react';
+import { List, CheckCircle, Clock, X } from 'lucide-react';
+import type { UserChit } from '../../types';
 
 export function ChitDetails() {
-    const { user, userFinance, batches, addUserRequest } = useGlobal();
+    const { user, userFinance, batches, addUserRequest, joinChitBatch } = useGlobal();
     const [currentBatchIndex, setCurrentBatchIndex] = useState(0);
+    const [selectedChitHistory, setSelectedChitHistory] = useState<UserChit | null>(null);
 
     // Auto-rotate batches every 10 seconds
     useEffect(() => {
@@ -25,7 +27,8 @@ export function ChitDetails() {
     // Available batches to join
     const availableBatches = batches.filter(b => b.status === 'Active' && !myChits.some(mc => mc.batchId === b.id));
 
-    const currentBatch = batches[currentBatchIndex];
+    const safeBatchIndex = batches.length > 0 ? currentBatchIndex % batches.length : 0;
+    const currentBatch = batches[safeBatchIndex];
 
     return (
         <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
@@ -45,7 +48,7 @@ export function ChitDetails() {
                     <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 relative z-10 gap-6">
                         <div className="flex items-center gap-4">
                             <div className="w-14 h-14 bg-emerald-500 rounded-2xl flex items-center justify-center font-bold text-2xl shadow-lg ring-4 ring-emerald-500/20">
-                                {currentBatch.id.split('-')[1]}
+                                {currentBatch.id.split('-')[1] || currentBatch.id.slice(0, 2)}
                             </div>
                             <div>
                                 <h3 className="text-2xl font-bold leading-tight">{currentBatch.name}</h3>
@@ -81,11 +84,14 @@ export function ChitDetails() {
                     </div>
 
                     <div className="mt-8 flex justify-center gap-2">
-                        {batches.map((_, idx) => (
-                            <div
-                                key={idx}
-                                className={`h-1.5 rounded-full transition-all duration-700 ${idx === currentBatchIndex ? 'w-10 bg-emerald-500 shadow-[0_0_10px_theme(colors.emerald.500)]' : 'w-3 bg-slate-700'}`}
-                            ></div>
+                        {batches.map((b, idx) => (
+                            <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => setCurrentBatchIndex(idx)}
+                                aria-label={`Show ${b.name}`}
+                                className={`h-2 rounded-full transition-all duration-500 cursor-pointer ${idx === safeBatchIndex ? 'w-10 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.7)]' : 'w-3 bg-slate-700 hover:bg-slate-500'}`}
+                            />
                         ))}
                     </div>
                 </div>
@@ -132,7 +138,10 @@ export function ChitDetails() {
                                     </div>
                                 </div>
                                 <div className="mt-6 pt-4 border-t border-slate-100">
-                                    <button className="w-full text-indigo-600 font-bold text-sm bg-indigo-50 hover:bg-indigo-100 py-2 rounded-lg transition-colors">
+                                    <button
+                                        onClick={() => setSelectedChitHistory(chit)}
+                                        className="w-full text-indigo-600 font-bold text-sm bg-indigo-50 hover:bg-indigo-100 py-2 rounded-lg transition-colors"
+                                    >
                                         View Past Month Details
                                     </button>
                                 </div>
@@ -202,8 +211,13 @@ export function ChitDetails() {
                                         <span className="font-bold text-emerald-600">₹{formatINR(b.subscription)}</span>
                                     </div>
                                     <button
-                                        onClick={() => {
+                                        onClick={async () => {
                                             if (!user) return alert("Please log in to join.");
+                                            const res = await joinChitBatch(b.id);
+                                            if (!res.ok) {
+                                                alert(res.error || 'Could not join batch');
+                                                return;
+                                            }
                                             addUserRequest({
                                                 userId: user.id,
                                                 userName: user.name,
@@ -215,7 +229,7 @@ export function ChitDetails() {
                                                     subscription: formatINR(b.subscription)
                                                 }
                                             });
-                                            alert(`Join request for ${b.name} sent to Admin!`);
+                                            alert(`Joined ${b.name} successfully!`);
                                         }}
                                         className="w-full mt-auto py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold text-sm transition-colors"
                                     >
@@ -233,6 +247,64 @@ export function ChitDetails() {
             <p className="text-center text-xs text-slate-400 pb-8 mt-8">
                 * All values shown are read-only and maintained securely by GK Groups Administration.
             </p>
+
+            {/* Past Month Details Modal */}
+            {selectedChitHistory && (
+                <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in"
+                    onClick={() => setSelectedChitHistory(null)}
+                >
+                    <div
+                        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="bg-slate-900 text-white p-5 flex items-center justify-between">
+                            <div>
+                                <h3 className="font-bold text-lg">{selectedChitHistory.batchName}</h3>
+                                <p className="text-xs text-slate-400 font-mono">Payment History • {selectedChitHistory.batchId}</p>
+                            </div>
+                            <button
+                                onClick={() => setSelectedChitHistory(null)}
+                                className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-6 max-h-[60vh] overflow-y-auto">
+                            {selectedChitHistory.history.length > 0 ? (
+                                <table className="w-full text-sm text-left">
+                                    <thead className="text-xs text-slate-500 uppercase border-b border-slate-200">
+                                        <tr>
+                                            <th className="pb-2">Month</th>
+                                            <th className="pb-2">Amount</th>
+                                            <th className="pb-2">Paid On</th>
+                                            <th className="pb-2 text-right">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {selectedChitHistory.history.map((row, i) => (
+                                            <tr key={i}>
+                                                <td className="py-3 font-bold text-slate-800">{row.month}</td>
+                                                <td className="py-3 font-bold text-emerald-600">₹{formatINR(row.amount)}</td>
+                                                <td className="py-3 text-slate-500">{row.paidOn || '-'}</td>
+                                                <td className="py-3 text-right">
+                                                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${row.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : row.status === 'Overdue' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
+                                                        {row.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            ) : (
+                                <div className="text-center py-8 text-slate-500 text-sm">
+                                    No monthly payment records logged for this batch yet.
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

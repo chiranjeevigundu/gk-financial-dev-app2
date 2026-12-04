@@ -1,5 +1,8 @@
 
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useGlobal } from '../context/GlobalContext';
+import { formatINR } from '../utils/helpers';
 import {
     Wallet,
     TrendingUp,
@@ -13,41 +16,61 @@ import {
 } from 'lucide-react';
 
 export function Dashboard() {
-    const { user } = useGlobal();
+    const { user, userFinance } = useGlobal();
+    const [notifications, setNotifications] = useState([
+        { id: 1, title: 'Auction Alert', message: 'Chit Group A1 Auction starts in 2 hours.', time: '2h ago', isNew: true },
+        { id: 2, title: 'Payment Due', message: 'Your personal loan EMI is due on Dec 5th.', time: '5h ago', isNew: true },
+        { id: 3, title: 'New Offer', message: 'Pre-approved for Gold Loan up to ₹ 2 Lakhs.', time: '1d ago', isNew: false },
+    ]);
 
-    // Mock Data for Dashboard
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good Morning,' : hour < 17 ? 'Good Afternoon,' : 'Good Evening,';
+
+    const totalChitValue = userFinance?.chits?.reduce((sum, c) => sum + c.value, 0) || 0;
+    const totalLoansPending = userFinance?.loans?.filter(l => l.status === 'Active').reduce((sum, l) => sum + l.totalPending, 0) || 0;
+    const totalDeposits = userFinance?.deposits?.reduce((sum, d) => sum + d.amount, 0) || 0;
+    const unreadCount = notifications.filter(n => n.isNew).length;
+
     const stats = [
         {
             label: 'Total Chit Value',
-            value: '₹ 5,00,000',
-            change: '+12%',
+            value: `₹ ${formatINR(totalChitValue)}`,
+            change: `${userFinance?.chits?.length || 0} active`,
             isPositive: true,
             icon: PieChart,
-            color: 'bg-blue-500'
+            iconBg: 'bg-blue-500/10',
+            iconColor: 'text-blue-600',
+            path: '/chit-details'
         },
         {
             label: 'Outstanding Loans',
-            value: '₹ 1,20,000',
-            change: '-5%',
-            isPositive: true,
+            value: `₹ ${formatINR(totalLoansPending)}`,
+            change: `${userFinance?.loans?.filter(l => l.status === 'Active').length || 0} open`,
+            isPositive: totalLoansPending === 0,
             icon: CreditCard,
-            color: 'bg-orange-500'
+            iconBg: 'bg-orange-500/10',
+            iconColor: 'text-orange-600',
+            path: '/loans'
         },
         {
-            label: 'Wallet Balance',
-            value: '₹ 25,400',
+            label: 'Fixed Deposits',
+            value: `₹ ${formatINR(totalDeposits)}`,
             change: '+2.5%',
             isPositive: true,
             icon: Wallet,
-            color: 'bg-green-500'
+            iconBg: 'bg-green-500/10',
+            iconColor: 'text-green-600',
+            path: '/portfolio'
         },
         {
-            label: 'Investment Growth',
-            value: '₹ 85,000',
-            change: '+18%',
+            label: 'Monthly Dues',
+            value: `₹ ${formatINR((userFinance?.chits?.reduce((s, c) => s + (c.currentMonthPayment || 0), 0) || 0) + (userFinance?.loans?.reduce((s, l) => s + (l.monthlyInterest || 0), 0) || 0))}`,
+            change: 'Due 10th',
             isPositive: true,
             icon: TrendingUp,
-            color: 'bg-purple-500'
+            iconBg: 'bg-purple-500/10',
+            iconColor: 'text-purple-600',
+            path: '/payments'
         },
     ];
 
@@ -58,11 +81,9 @@ export function Dashboard() {
         { id: 4, title: 'Insurance Premium', date: 'Nov 24, 2025', amount: '- ₹ 2,500', type: 'debit', status: 'Pending' },
     ];
 
-    const notifications = [
-        { id: 1, title: 'Auction Alert', message: 'Chit Group A1 Auction starts in 2 hours.', time: '2h ago', isNew: true },
-        { id: 2, title: 'Payment Due', message: 'Your personal loan EMI is due on Dec 5th.', time: '5h ago', isNew: true },
-        { id: 3, title: 'New Offer', message: 'Pre-approved for Gold Loan up to ₹ 2 Lakhs.', time: '1d ago', isNew: false },
-    ];
+    const markAllRead = () => {
+        setNotifications(prev => prev.map(n => ({ ...n, isNew: false })));
+    };
 
     return (
         <div className="p-6 max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
@@ -82,7 +103,7 @@ export function Dashboard() {
                         Market is Open
                     </div>
                     <h1 className="text-4xl md:text-5xl font-black text-white leading-tight">
-                        Good Morning, <br />
+                        {greeting} <br />
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-rose-400">
                             {user?.name || 'Guest'}
                         </span>
@@ -93,17 +114,26 @@ export function Dashboard() {
 
                 <div className="relative z-10 flex flex-col items-center md:items-end gap-6">
                     <div className="flex items-center gap-4">
-                        <button className="p-4 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl text-white hover:bg-white/20 transition-all shadow-[0_10px_30px_rgba(0,0,0,0.3)] relative group cursor-pointer">
-                            <Bell className="w-6 h-6 group-hover:animate-wiggle" />
-                            <span className="absolute top-3 right-3 w-2.5 h-2.5 bg-rose-500 rounded-full shadow-[0_0_10px_rgba(244,63,94,0.8)] border border-slate-900"></span>
+                        <button
+                            onClick={markAllRead}
+                            title={unreadCount > 0 ? 'Mark alerts read' : 'No unread alerts'}
+                            className="p-4 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl text-white hover:bg-white/20 transition-all shadow-[0_10px_30px_rgba(0,0,0,0.3)] relative group cursor-pointer"
+                        >
+                            <Bell className="w-6 h-6" />
+                            {unreadCount > 0 && (
+                                <span className="absolute top-3 right-3 w-2.5 h-2.5 bg-rose-500 rounded-full shadow-[0_0_10px_rgba(244,63,94,0.8)] border border-slate-900"></span>
+                            )}
                         </button>
-                        <button className="px-8 py-4 bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white rounded-2xl font-black text-lg shadow-[0_10px_30px_rgba(244,63,94,0.4)] transition-all transform hover:-translate-y-1 border border-white/10">
-                            Add Funds
-                        </button>
+                        <Link
+                            to="/payments"
+                            className="px-8 py-4 bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white rounded-2xl font-black text-lg shadow-[0_10px_30px_rgba(244,63,94,0.4)] transition-all transform hover:-translate-y-1 border border-white/10"
+                        >
+                            Pay Dues
+                        </Link>
                     </div>
 
                     {/* Quick Portfolio Mini Chart inside Header */}
-                    <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 flex items-center gap-4 hidden md:flex shadow-xl">
+                    <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 items-center gap-4 hidden md:flex shadow-xl">
                         <div>
                             <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">Portfolio Day Change</p>
                             <div className="text-xl font-black text-white flex items-center gap-2">
@@ -111,9 +141,9 @@ export function Dashboard() {
                             </div>
                         </div>
                         <div className="h-10 w-24 ml-4">
-                            <svg className="w-full h-full" preserveAspectRatio="none">
+                            <svg viewBox="0 0 100 40" className="w-full h-full" preserveAspectRatio="none">
                                 <polyline
-                                    points="0,40 20,30 40,35 60,10 80,15 100,0"
+                                    points="0,36 20,28 40,32 60,12 80,16 100,4"
                                     className="stroke-emerald-400 stroke-[3] fill-none drop-shadow-[0_2px_4px_rgba(52,211,153,0.5)]"
                                     vectorEffect="non-scaling-stroke"
                                 />
@@ -126,22 +156,22 @@ export function Dashboard() {
             {/* Stats Grid - 3D Modern Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {stats.map((stat, index) => (
-                    <div key={index} className="bg-white p-6 rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 hover:border-indigo-100 transition-all hover:-translate-y-2 group relative overflow-hidden cursor-pointer">
+                    <Link key={index} to={stat.path} className="block bg-white p-6 rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 hover:border-indigo-100 transition-all hover:-translate-y-2 group relative overflow-hidden cursor-pointer">
                         {/* Shimmer Background */}
                         <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-tr from-transparent via-white/50 to-transparent skew-x-12 -translate-x-full group-hover:animate-shimmer pointer-events-none"></div>
 
                         <div className="flex items-start justify-between mb-6 relative z-10">
-                            <div className={`w-14 h-14 ${stat.color} bg-opacity-10 rounded-2xl flex items-center justify-center text-${stat.color.replace('bg-', '')} shadow-inner group-hover:rotate-12 transition-transform`}>
-                                <stat.icon className={`w-7 h-7 text-${stat.color.replace('bg-', '')}-600 drop-shadow-md`} />
+                            <div className={`w-14 h-14 ${stat.iconBg} rounded-2xl flex items-center justify-center shadow-inner group-hover:rotate-12 transition-transform`}>
+                                <stat.icon className={`w-7 h-7 ${stat.iconColor} drop-shadow-md`} />
                             </div>
-                            <span className={`flex items-center gap-1 text-sm font-black px-3 py-1.5 rounded-xl shadow-sm border ${stat.isPositive ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-red-50 text-red-600 border-red-100'}`}>
-                                {stat.isPositive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                            <span className={`flex items-center gap-1 text-xs font-black px-3 py-1.5 rounded-xl shadow-sm border ${stat.isPositive ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-red-50 text-red-600 border-red-100'}`}>
+                                {stat.isPositive ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
                                 {stat.change}
                             </span>
                         </div>
                         <h3 className="text-slate-500 text-sm font-bold uppercase tracking-widest mb-2 relative z-10">{stat.label}</h3>
                         <p className="text-3xl font-black text-slate-900 tracking-tight relative z-10">{stat.value}</p>
-                    </div>
+                    </Link>
                 ))}
             </div>
 
@@ -155,7 +185,7 @@ export function Dashboard() {
                             </div>
                             Recent Transactions
                         </h2>
-                        <button className="text-sm font-black text-indigo-600 hover:text-indigo-700 bg-indigo-50 px-4 py-2 rounded-lg hover:bg-indigo-100 transition-colors">View History</button>
+                        <Link to="/payments" className="text-sm font-black text-indigo-600 hover:text-indigo-700 bg-indigo-50 px-4 py-2 rounded-lg hover:bg-indigo-100 transition-colors">View History</Link>
                     </div>
                     <div className="space-y-4">
                         {recentActivity.map((activity) => (
@@ -169,7 +199,7 @@ export function Dashboard() {
                                         <p className="text-sm text-slate-500 font-medium font-mono mt-1">{activity.date}</p>
                                     </div>
                                 </div>
-                                <div className="text-left sm:text-right w-full sm:w-auto flex justify-between sm:block pl-19 sm:pl-0">
+                                <div className="text-left sm:text-right w-full sm:w-auto flex justify-between sm:block">
                                     <p className={`font-black text-xl tracking-tight ${activity.type === 'credit' ? 'text-emerald-600' : 'text-slate-900'}`}>{activity.amount}</p>
                                     <span className={`text-xs font-bold px-3 py-1 rounded-full shadow-sm mt-2 inline-block ${activity.status === 'Success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-amber-50 text-amber-700 border border-amber-100'}`}>
                                         {activity.status}
@@ -189,7 +219,9 @@ export function Dashboard() {
                                 <Bell className="w-6 h-6 text-orange-500" />
                                 Action Alerts
                             </h2>
-                            <button className="text-xs font-bold text-slate-400 hover:text-indigo-600 transition-colors bg-slate-50 rounded-lg px-3 py-1">Mark all read</button>
+                            <button onClick={markAllRead} className="text-xs font-bold text-slate-400 hover:text-indigo-600 transition-colors bg-slate-50 rounded-lg px-3 py-1">
+                                {unreadCount > 0 ? 'Mark all read' : 'All read'}
+                            </button>
                         </div>
                         <div className="space-y-6">
                             {notifications.map((notif) => (

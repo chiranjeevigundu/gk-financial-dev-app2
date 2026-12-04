@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useGlobal } from '../../context/GlobalContext';
 import { formatINR } from '../../utils/helpers';
 import { ReceiptText, Download, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 
 export function MonthlyPayments() {
     const { userFinance, auctionConfig } = useGlobal();
+    const [paidIds, setPaidIds] = useState<string[]>([]);
+    const [paymentBanner, setPaymentBanner] = useState<string | null>(null);
 
     const currentMonth = auctionConfig.runningMonth || "Current Month";
 
@@ -28,16 +31,36 @@ export function MonthlyPayments() {
     }));
 
     const allDues = [...chitDues, ...loanDues];
-    const totalDues = allDues.reduce((acc, curr) => acc + curr.amount, 0);
+    const unpaidDues = allDues.filter(d => !paidIds.includes(d.id));
+    const totalDues = unpaidDues.reduce((acc, curr) => acc + curr.amount, 0);
 
-    const chitTotal = chitDues.reduce((acc, curr) => acc + curr.amount, 0);
-    const loanTotal = loanDues.reduce((acc, curr) => acc + curr.amount, 0);
+    const chitTotal = chitDues.filter(d => !paidIds.includes(d.id)).reduce((acc, curr) => acc + curr.amount, 0);
+    const loanTotal = loanDues.filter(d => !paidIds.includes(d.id)).reduce((acc, curr) => acc + curr.amount, 0);
+
+    const handlePayAll = () => {
+        if (unpaidDues.length === 0) return;
+        setPaidIds(allDues.map(d => d.id));
+        setPaymentBanner(`Payment of ₹${formatINR(totalDues)} recorded for ${currentMonth}.`);
+    };
+
+    const handlePayItem = (id: string, amount: number, desc: string) => {
+        if (paidIds.includes(id)) return;
+        setPaidIds(prev => [...prev, id]);
+        setPaymentBanner(`Paid ₹${formatINR(amount)} for ${desc}.`);
+    };
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
             <h1 className="text-3xl font-black text-slate-900 mb-6 flex items-center gap-3">
                 <span className="text-4xl">🧾</span> Monthly Dues Workspace
             </h1>
+
+            {paymentBanner && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center justify-between font-bold text-sm">
+                    <span className="flex items-center gap-2"><CheckCircle2 className="w-5 h-5 text-emerald-600" /> {paymentBanner}</span>
+                    <button onClick={() => setPaymentBanner(null)} className="text-xs text-emerald-600 hover:underline">Dismiss</button>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* 3D Calendar Widget */}
@@ -84,8 +107,12 @@ export function MonthlyPayments() {
                                     {totalDues > 0 ? formatINR(totalDues) : '0'}
                                 </div>
                             </div>
-                            <button disabled={totalDues === 0} className="px-8 py-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl font-bold transition-all shadow-lg hover:shadow-xl hover:shadow-slate-900/40 hover:-translate-y-1 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center gap-3 text-lg">
-                                {totalDues === 0 ? 'No Dues 😎' : 'Pay Entire Amount'}
+                            <button
+                                onClick={handlePayAll}
+                                disabled={totalDues === 0}
+                                className="px-8 py-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl font-bold transition-all shadow-lg hover:shadow-xl hover:shadow-slate-900/40 hover:-translate-y-1 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center gap-3 text-lg"
+                            >
+                                {totalDues === 0 ? 'All Paid ✓' : 'Pay Entire Amount'}
                                 {totalDues > 0 && <ArrowRight className="w-6 h-6" />}
                             </button>
                         </div>
@@ -122,38 +149,48 @@ export function MonthlyPayments() {
                     <h3 className="text-xl font-black text-slate-900 flex items-center gap-3">
                         <ReceiptText className="w-6 h-6 text-indigo-500" /> Detailed Invoice Items
                     </h3>
-                    <button className="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-bold transition-all shadow-sm">
-                        <Download className="w-4 h-4" /> Download PDF
+                    <button
+                        onClick={() => window.print()}
+                        className="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-bold transition-all shadow-sm"
+                    >
+                        <Download className="w-4 h-4" /> Print / PDF
                     </button>
                 </div>
 
                 <div className="p-8">
                     {allDues.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {allDues.map((item, i) => (
-                                <div key={i} className="flex relative bg-white p-6 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:shadow-lg transition-all group overflow-hidden">
-                                    {/* Left colored border accent */}
-                                    <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${item.color} group-hover:w-2 transition-all`}></div>
+                            {allDues.map((item) => {
+                                const isPaid = paidIds.includes(item.id);
+                                return (
+                                    <div key={item.id} className="flex relative bg-white p-6 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:shadow-lg transition-all group overflow-hidden">
+                                        {/* Left colored border accent */}
+                                        <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${isPaid ? 'bg-emerald-500' : item.color} group-hover:w-2 transition-all`}></div>
 
-                                    <div className="flex-1 pl-2">
-                                        <div className="flex justify-between items-start mb-4">
-                                            <div>
-                                                <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded text-white ${item.color} shadow-sm`}>
-                                                    {item.type}
-                                                </span>
-                                                <h4 className="font-bold text-slate-800 mt-2 text-lg leading-tight">{item.desc}</h4>
-                                                <span className="text-xs font-mono text-slate-400 mt-1 block">ID: {item.id}</span>
+                                        <div className="flex-1 pl-2">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div>
+                                                    <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded text-white ${item.color} shadow-sm`}>
+                                                        {item.type}
+                                                    </span>
+                                                    <h4 className="font-bold text-slate-800 mt-2 text-lg leading-tight">{item.desc}</h4>
+                                                    <span className="text-xs font-mono text-slate-400 mt-1 block">ID: {item.id}</span>
+                                                </div>
+                                                <div className={`font-black text-2xl tracking-tight ${isPaid ? 'text-emerald-600 line-through opacity-70' : 'text-rose-500'}`}>
+                                                    ₹{formatINR(item.amount)}
+                                                </div>
                                             </div>
-                                            <div className="font-black text-rose-500 text-2xl tracking-tight">
-                                                ₹{formatINR(item.amount)}
-                                            </div>
+                                            <button
+                                                onClick={() => handlePayItem(item.id, item.amount, item.desc)}
+                                                disabled={isPaid}
+                                                className={`w-full py-2 rounded-lg text-sm font-bold transition-colors border ${isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default' : 'bg-slate-50 hover:bg-slate-900 hover:text-white text-slate-700 border-slate-200'}`}
+                                            >
+                                                {isPaid ? 'Paid ✓' : 'Pay This Item'}
+                                            </button>
                                         </div>
-                                        <button className="w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg text-sm font-bold transition-colors border border-slate-200 group-hover:bg-slate-900 group-hover:text-white group-hover:border-slate-900">
-                                            Pay Partially
-                                        </button>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     ) : (
                         <div className="text-center py-16 text-slate-500 bg-slate-50 rounded-2xl flex flex-col items-center justify-center border-2 border-dashed border-slate-200">

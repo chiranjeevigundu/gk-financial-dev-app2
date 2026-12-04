@@ -33,19 +33,21 @@ function ThemeSetter() {
   if (!cmsConfig?.theme) return null;
 
   const scale = getTailwindColorScale(cmsConfig.theme.primaryColor);
+  const shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 
-  // Override multiple common colors so the entire site universally changes
-  // to the chosen primary color without changing hardcoded tailwind classes.
-  const cssVars = ['primary', 'indigo', 'emerald', 'sky', 'rose', 'violet', 'amber']
-    .map((colorName: string) => scale.map((val: string, i: number) => `--color-${colorName}-${i === 0 ? 50 : i * 100}: ${val};`).join('\n      '))
+  const themeVars = scale
+    .map((val: string, i: number) => `--theme-${shades[i]}: ${val};`)
+    .join('\n      ');
+
+  // Override primary and indigo accent palettes so the chosen theme updates
+  // across the site while preserving semantic colors (emerald, rose, amber, sky, violet).
+  const cssVars = ['primary', 'indigo']
+    .map((colorName: string) => scale.map((val: string, i: number) => `--color-${colorName}-${shades[i]}: ${val};`).join('\n      '))
     .join('\n      ');
 
   const colorStyle = `
-    @theme {
-      ${cssVars}
-    }
-
     :root {
+      ${themeVars}
       ${cssVars}
     }
 

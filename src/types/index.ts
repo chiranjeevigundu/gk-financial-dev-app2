@@ -138,7 +138,7 @@ export type UserRequest = {
     userId?: string; // Optional for new user registrations
     userName: string;
     type: 'Join Chit' | 'New Loan' | 'New Deposit' | 'Forex' | 'Portfolio Update' | 'Registration' | 'Password Reset';
-    details: any; // Flexible object holding request-specific info
+    details: Record<string, unknown>; // Flexible object holding request-specific info
     status: 'Pending' | 'Approved' | 'Rejected' | 'Completed';
     date: string;
     adminComment?: string;
